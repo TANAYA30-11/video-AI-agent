@@ -1,0 +1,15 @@
+yt-dlp
+pydub
+imageio-ffmpeg
+langchain
+langchain-core
+langchain-community
+langchain-groq
+langchain-chroma
+langchain-text-splitters
+chromadb
+fastembed
+python-dotenv
+requests
+streamlit
+pysqlite3-binary; sys_platform == "linux"
