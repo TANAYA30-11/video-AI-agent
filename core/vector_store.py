@@ -1,36 +1,29 @@
-"""Chroma vector store helpers."""
+"""Chroma vector store helpers (in-memory, one collection per transcript)."""
 
+import uuid
 from functools import lru_cache
 
 from langchain_chroma import Chroma
+from langchain_community.embeddings.fastembed import FastEmbedEmbeddings
 from langchain_core.documents import Document
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-CHROMA_DIR = "vector_db"
-COLLECTION_NAME = "meeting_transcript"
-EMBEDDING_MODEL = "all-MiniLM-L6-v2"
+EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 100
 
+_last_store = None
+
 
 @lru_cache(maxsize=1)
-def get_embeddings() -> HuggingFaceEmbeddings:
-    return HuggingFaceEmbeddings(
-        model_name=EMBEDDING_MODEL, model_kwargs={"device": "cpu"}
-    )
-
-
-def _open_store() -> Chroma:
-    return Chroma(
-        collection_name=COLLECTION_NAME,
-        embedding_function=get_embeddings(),
-        persist_directory=CHROMA_DIR,
-    )
+def get_embeddings() -> FastEmbedEmbeddings:
+    return FastEmbedEmbeddings(model_name=EMBEDDING_MODEL)
 
 
 def build_vector_store(transcript: str) -> Chroma:
-    """Index a transcript, replacing anything stored from earlier runs."""
+    """Index a transcript into a fresh, private in-memory collection."""
+    global _last_store
+
     if not transcript.strip():
         raise ValueError("Cannot build a vector store from an empty transcript.")
 
@@ -43,14 +36,19 @@ def build_vector_store(transcript: str) -> Chroma:
         for i, chunk in enumerate(splitter.split_text(transcript))
     ]
 
-    store = _open_store()
-    store.reset_collection()  # prevents mixing transcripts from different videos
+    store = Chroma(
+        collection_name=f"transcript_{uuid.uuid4().hex}",
+        embedding_function=get_embeddings(),
+    )
     store.add_documents(docs)
+    _last_store = store
     return store
 
 
 def load_vector_store() -> Chroma:
-    return _open_store()
+    if _last_store is None:
+        raise RuntimeError("No transcript has been indexed yet.")
+    return _last_store
 
 
 def get_retriever(store: Chroma, k: int = 5):

@@ -13,3 +13,7 @@ python-dotenv
 requests
 streamlit
 pysqlite3-binary; sys_platform == "linux"
+openai-whisper
+torch
+sentence-transformers
+langchain-huggingface
